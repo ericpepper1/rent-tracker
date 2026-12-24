@@ -73,6 +73,11 @@ jobs:
             else
               gh issue create --title "Scraper needs attention" --label scrape-problem --body "$BODY"
             fi
+          else
+            # clean run: close any open alert so old reports don't linger
+            for N in $(gh issue list --label scrape-problem --state open --json number --jq '.[].number'); do
+              gh issue close "$N" --comment "All buildings scraped successfully on $(TZ=America/New_York date +%F). Closing."
+            done
           fi
 
       - name: Report a failed run (posts the log so it can be diagnosed without opening Actions)
