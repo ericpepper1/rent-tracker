@@ -8,6 +8,8 @@
 #   entrata -> sites whose footer says "Powered By: Entrata", e.g. Hanover Dilworth.
 #             Use the page that shows the floor-plan list.
 #   simpson -> simpsonpropertygroup.com communities, e.g. Silos South End (tracks each apartment)
+#   rentcast -> RentCast API instead of the website (needs `address:` and the RENTCAST_API_KEY
+#             secret). Each rentcast building uses 1 of the 45 requests/month allowed.
 # Only platforms with a module are allowed. A building on a new platform
 # needs that module written first.
 # active: set to false to pause a building without losing its history.
@@ -38,12 +40,14 @@ buildings:
     url: https://centronoda.com/floorplans/
     active: true
 
-  # Paused 2026-12-24: the site shows a Cloudflare "verify you are not a bot" page
-  # to automated visitors, so it can't be tracked automatically.
+  # The site blocks automated visitors (Cloudflare), so prices come from the
+  # RentCast API instead -- 1 request per run, capped at 45/month (free plan = 50).
   - name: Hanover Dilworth
-    platform: entrata
+    platform: rentcast
     url: https://www.hanoverdilworth.com/charlotte/hanover-dilworth/conventional/
-    active: false
+    address: 711 E Morehead St, Charlotte, NC
+    match: 711 E Morehead
+    active: true
 
   - name: Silos South End
     platform: simpson

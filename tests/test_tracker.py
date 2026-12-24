@@ -85,6 +85,7 @@ def test_run_and_export(tmp_path, monkeypatch):
     monkeypatch.setitem(PLATFORMS, "jonah", lambda url: [Listing(plan="S1", price=1731, beds=0)])
     monkeypatch.setitem(PLATFORMS, "entrata", lambda url: [Listing(plan="A", price=1687, beds=0)])
     monkeypatch.setitem(PLATFORMS, "simpson", lambda url: [Listing(plan="Avalon", unit="1208", price=1455, beds=0)])
+    monkeypatch.setitem(PLATFORMS, "rentcast", lambda url: [Listing(plan="1 bed", unit="913", price=2464, beds=1)])
 
     assert run.main([]) == 0
     conn = storage.connect(db)
@@ -122,6 +123,7 @@ def test_empty_result_is_flagged(tmp_path, monkeypatch):
     monkeypatch.setitem(PLATFORMS, "jonah", lambda url: [])
     monkeypatch.setitem(PLATFORMS, "entrata", lambda url: [])
     monkeypatch.setitem(PLATFORMS, "simpson", lambda url: [])
+    monkeypatch.setitem(PLATFORMS, "rentcast", lambda url: [])
     run.main([])
     assert "found 0 listings" in (tmp_path / "problems.md").read_text()
     saved = (tmp_path / "debug" / "camden-grandview.txt").read_text()
@@ -256,3 +258,70 @@ def test_fetch_retries_then_succeeds(monkeypatch):
     monkeypatch.setattr(base, "RETRY_WAITS", (0, 0))
     monkeypatch.setattr(base, "REQUEST_DELAY_SECONDS", 0)
     assert base.fetch("https://example.com") == "<html>ok</html>" and len(calls) == 3
+
+
+RENTCAST_SAMPLE = [
+    {"formattedAddress": "711 E Morehead St, Apt 913, Charlotte, NC 28202", "addressLine1": "711 E Morehead St",
+     "addressLine2": "Apt 913", "bedrooms": 1, "bathrooms": 1, "squareFootage": 790, "price": 2464,
+     "status": "Active", "daysOnMarket": 12},
+    {"formattedAddress": "711 E Morehead St, Unit Main-1013, Charlotte, NC 28202", "addressLine1": "711 E Morehead St",
+     "addressLine2": "Unit Main-1013", "bedrooms": 0, "bathrooms": 1, "squareFootage": 560, "price": 1687,
+     "status": "Active"},
+    {"addressLine1": "711 E Morehead St", "addressLine2": "Apt 1500", "bedrooms": 2, "price": 3400, "status": "Inactive"},
+    {"addressLine1": "2120 Dunavant St", "addressLine2": "Apt 124", "bedrooms": 0, "price": 1713, "status": "Active"},
+]
+
+
+def _rentcast_env(tmp_path, monkeypatch, responses):
+    from scraper import storage
+    from scraper.platforms import rentcast
+    db = tmp_path / "prices.db"
+    monkeypatch.setattr(storage.connect, "__defaults__", (db,))
+    monkeypatch.setenv("RENTCAST_API_KEY", "test-key")
+    calls = []
+    class Resp:
+        def __init__(self, code, body): self.status_code, self._body, self.text = code, body, str(body)
+        def json(self): return self._body
+        def raise_for_status(self):
+            if self.status_code >= 400: raise RuntimeError(self.status_code)
+    def fake_get(url, params=None, headers=None, timeout=None):
+        calls.append((params, headers))
+        code, body = responses[min(len(calls) - 1, len(responses) - 1)]
+        return Resp(code, body)
+    monkeypatch.setattr(rentcast.requests, "get", fake_get)
+    return rentcast, storage, db, calls
+
+
+def test_rentcast_parses_and_filters(tmp_path, monkeypatch):
+    rentcast, storage, db, calls = _rentcast_env(tmp_path, monkeypatch, [(200, RENTCAST_SAMPLE)])
+    b = {"name": "Hanover Dilworth", "address": "711 E Morehead St, Charlotte, NC", "match": "711 E Morehead"}
+    found = {l.unit: l for l in rentcast.scrape_building(b)}
+    assert set(found) == {"913", "Main-1013"}                    # inactive + other-building rows dropped
+    assert (found["913"].price, found["913"].beds, found["913"].sqft) == (2464, 1.0, 790)
+    assert found["Main-1013"].plan == "Studio"
+    assert calls[0][1]["X-Api-Key"] == "test-key" and calls[0][0]["address"].startswith("711 E Morehead")
+    assert rentcast.requests_used(storage.connect(db)) == 1
+
+
+def test_rentcast_hard_monthly_cap(tmp_path, monkeypatch):
+    rentcast, storage, db, calls = _rentcast_env(tmp_path, monkeypatch, [(200, RENTCAST_SAMPLE)])
+    monkeypatch.setattr(rentcast, "MONTHLY_REQUEST_CAP", 2)
+    b = {"name": "Hanover Dilworth", "address": "711 E Morehead St, Charlotte, NC"}
+    rentcast.scrape_building(b); rentcast.scrape_building(b)
+    with pytest.raises(rentcast.QuotaReached):
+        rentcast.scrape_building(b)
+    assert len(calls) == 2                                       # third call never reached RentCast
+
+
+def test_rentcast_errors_are_not_counted(tmp_path, monkeypatch):
+    rentcast, storage, db, calls = _rentcast_env(tmp_path, monkeypatch, [(404, {"message": "not found"})])
+    assert rentcast.scrape_building({"name": "X", "address": "1 Nowhere St"}) == []
+    assert rentcast.requests_used(storage.connect(db)) == 0      # RentCast only bills HTTP 200
+
+
+def test_rentcast_without_key_fails_clearly(tmp_path, monkeypatch):
+    rentcast, storage, db, calls = _rentcast_env(tmp_path, monkeypatch, [(200, [])])
+    monkeypatch.delenv("RENTCAST_API_KEY")
+    with pytest.raises(RuntimeError, match="RENTCAST_API_KEY"):
+        rentcast.scrape_building({"name": "X", "address": "1 A St"})
+    assert calls == []

@@ -69,7 +69,7 @@ def main(argv: list[str]) -> int:
             continue
         LAST_PAGE.update(url="", status=None, text="")
         try:
-            listings = scrape(url)
+            listings = scrape.building_fn(b) if getattr(scrape, "needs_building", False) else scrape(url)
             status = "ok" if listings else "empty"
             storage.save_listings(conn, day, name, listings)
             storage.save_run(conn, day, name, status, len(listings))

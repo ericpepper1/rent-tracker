@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS observations (
     available   TEXT,
     PRIMARY KEY (scraped_on, building, plan, unit)
 );
+CREATE TABLE IF NOT EXISTS api_usage (
+    service     TEXT NOT NULL,
+    month       TEXT NOT NULL,           -- YYYY-MM
+    count       INTEGER NOT NULL,
+    PRIMARY KEY (service, month)
+);
 CREATE TABLE IF NOT EXISTS runs (
     scraped_on  TEXT NOT NULL,
     building    TEXT NOT NULL,
