@@ -52,16 +52,33 @@ def remember_page(url: str, status, content: str) -> None:
     LAST_PAGE.update(url=url, status=status, text=content)
 
 
-def fetch(url: str, timeout: int = 30) -> str:
+RETRY_WAITS = (15, 45)   # seconds to wait before the 2nd and 3rd attempt
+
+
+def fetch(url: str, timeout: int = 45) -> str:
+    """GET a page politely, retrying twice on timeouts / connection drops / server errors."""
     global _last_request
-    wait = REQUEST_DELAY_SECONDS - (time.time() - _last_request)
-    if wait > 0:
-        time.sleep(wait)
-    resp = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US"}, timeout=timeout)
-    _last_request = time.time()
-    remember_page(url, resp.status_code, resp.text)
-    resp.raise_for_status()
-    return resp.text
+    remember_page(url, None, "")
+    for attempt in range(len(RETRY_WAITS) + 1):
+        wait = REQUEST_DELAY_SECONDS - (time.time() - _last_request)
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            resp = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US"}, timeout=timeout)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            _last_request = time.time()
+            remember_page(url, f"no response ({type(e).__name__}), attempt {attempt + 1}", "")
+            if attempt < len(RETRY_WAITS):
+                time.sleep(RETRY_WAITS[attempt])
+                continue
+            raise
+        _last_request = time.time()
+        remember_page(url, resp.status_code, resp.text)
+        if resp.status_code >= 500 and attempt < len(RETRY_WAITS):
+            time.sleep(RETRY_WAITS[attempt])
+            continue
+        resp.raise_for_status()
+        return resp.text
 
 
 def to_int(text) -> int | None:

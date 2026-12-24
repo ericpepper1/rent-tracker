@@ -24,7 +24,7 @@ CARD = re.compile(
     r"(?:Bath\s*)?(?P<baths>\d+(?:\.\d)?)\s*(?:Baths?|Bathrooms?)\s*"
     r"(?:Floorplan\s*)?(?P<sqft>[\d,]+)\s*Sq\.?\s*Ft"
     r"(?P<middle>" + NOT_CARD + r"{0,120}?)"
-    r"(?:Starting Price\s*)?\$(?P<price>[\d,]+)",
+    r"(?:Starting Price\s*)?\$\s*(?P<price>[\d,]+)",
     re.S | re.I,
 )
 AVAIL = re.compile(r"(Tomorrow|Today|Now|\d{1,2}/\d{1,2}/\d{2,4})", re.I)

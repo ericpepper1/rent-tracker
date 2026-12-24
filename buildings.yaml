@@ -38,10 +38,12 @@ buildings:
     url: https://centronoda.com/floorplans/
     active: true
 
+  # Paused 2026-12-24: the site shows a Cloudflare "verify you are not a bot" page
+  # to automated visitors, so it can't be tracked automatically.
   - name: Hanover Dilworth
     platform: entrata
     url: https://www.hanoverdilworth.com/charlotte/hanover-dilworth/conventional/
-    active: true
+    active: false
 
   - name: Silos South End
     platform: simpson

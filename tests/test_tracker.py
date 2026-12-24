@@ -230,3 +230,29 @@ def test_camden_live_layout_and_nearby_section():
     assert set(found) == {"A2", "B1", "B3", "B6", "C1.2"}          # nearby-community cards ignored
     assert (found["B6"].price, found["B6"].beds, found["B6"].sqft, found["B6"].available) == (2309, 2.0, 1319, "12/26/2026")
     assert (found["C1.2"].beds, found["C1.2"].baths) == (3.0, 2.5)
+
+
+def test_camden_page_as_github_received_it():
+    # exact text from the 2026-12-24 GitHub run: "$" and the number are separate elements
+    found = {l.plan: l for l in camden.parse((FIX / "camden_github_2026-12-24.html").read_text())}
+    assert len(found) == 11
+    assert {p for p, l in found.items() if l.beds == 2} == {"B1", "B3", "B6", "B5", "B9"}
+    assert (found["B6"].price, found["B6"].sqft) == (2309, 1319)
+
+
+def test_fetch_retries_then_succeeds(monkeypatch):
+    import requests
+    from scraper.platforms import base
+    calls = []
+    class Resp:
+        status_code, text = 200, "<html>ok</html>"
+        def raise_for_status(self): pass
+    def fake_get(url, **kw):
+        calls.append(url)
+        if len(calls) < 3:
+            raise requests.ConnectTimeout("timed out")
+        return Resp()
+    monkeypatch.setattr(base.requests, "get", fake_get)
+    monkeypatch.setattr(base, "RETRY_WAITS", (0, 0))
+    monkeypatch.setattr(base, "REQUEST_DELAY_SECONDS", 0)
+    assert base.fetch("https://example.com") == "<html>ok</html>" and len(calls) == 3

@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 from .base import Listing, platform, fetch, to_int, to_float, plausible_rent, dedupe
 
 NOT_NEXT = r"(?:(?!View Floorplan|Floorplan)[^$])"   # any char except '$', never crossing into the next card
-MONEY = r"\$[\d,]+(?:\.\d\d)?"
+MONEY = r"\$\s*[\d,]+(?:\.\d\d)?"
 
 CARD = re.compile(
     r"View Floorplan\s+(?P<plan>\S.{0,40}?)\s*"

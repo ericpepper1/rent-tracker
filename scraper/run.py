@@ -11,6 +11,7 @@ import traceback
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+import requests
 import yaml
 
 import re
@@ -83,7 +84,12 @@ def main(argv: list[str]) -> int:
         except Exception as e:  # keep going so one broken site doesn't stop the rest
             storage.save_run(conn, day, name, "error", 0, str(e)[:300])
             save_debug(name)
-            problems.append(f"- **{name}** ({plat}): `{type(e).__name__}: {str(e)[:200]}`")
+            if isinstance(e, (requests.ConnectionError, requests.Timeout)):
+                problems.append(f"- **{name}** ({plat}): the site didn't respond after 3 tries "
+                                f"(`{type(e).__name__}`). Often temporary; if it repeats daily, the site "
+                                f"may be blocking GitHub's servers.")
+            else:
+                problems.append(f"- **{name}** ({plat}): `{type(e).__name__}: {str(e)[:200]}`")
             print(f"[error] {name}: {e}")
             traceback.print_exc()
         conn.commit()

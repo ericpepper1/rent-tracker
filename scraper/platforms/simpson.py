@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup
 
 from .base import Listing, platform, fetch, to_int, to_float, plausible_rent, dedupe
 
-MONEY = r"\$[\d,]+(?:\.\d\d)?"
+MONEY = r"\$\s*[\d,]+(?:\.\d\d)?"
 UNIT = re.compile(
     r"Apt\.?\s*#\s*(?P<unit>[\w\-]+)\s*-\s*(?P<plan>\S.{0,40}?)\s*"
     r"(?P<beds>Studio|\d(?:\.\d)?\s*Bed(?:room)?s?)\s*/\s*"
