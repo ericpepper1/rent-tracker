@@ -92,6 +92,11 @@ def parse(html: str) -> list[Listing]:
     return dedupe(out)
 
 
+# All Jonah Digital sites share one host, which rate-limits bursts of visits
+# (12/24: repeated runs got connection timeouts). Space them out.
+JONAH_GAP_SECONDS = 25
+
+
 @platform("jonah")
 def scrape(url: str) -> list[Listing]:
-    return parse(fetch(floorplans_url(url)))
+    return parse(fetch(floorplans_url(url), min_gap=JONAH_GAP_SECONDS))

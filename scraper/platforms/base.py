@@ -55,12 +55,16 @@ def remember_page(url: str, status, content: str) -> None:
 RETRY_WAITS = (15, 45)   # seconds to wait before the 2nd and 3rd attempt
 
 
-def fetch(url: str, timeout: int = 45) -> str:
-    """GET a page politely, retrying twice on timeouts / connection drops / server errors."""
+def fetch(url: str, timeout: int = 45, min_gap: float | None = None) -> str:
+    """GET a page politely, retrying twice on timeouts / connection drops / server errors.
+
+    min_gap: seconds to leave since the previous request (default REQUEST_DELAY_SECONDS).
+    """
     global _last_request
     remember_page(url, None, "")
+    gap = REQUEST_DELAY_SECONDS if min_gap is None else min_gap
     for attempt in range(len(RETRY_WAITS) + 1):
-        wait = REQUEST_DELAY_SECONDS - (time.time() - _last_request)
+        wait = gap - (time.time() - _last_request)
         if wait > 0:
             time.sleep(wait)
         try:
