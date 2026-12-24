@@ -1,0 +1,66 @@
+name: Add building from form
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+jobs:
+  add:
+    # Only the repo owner can add buildings, even if the repo is public
+    if: >-
+      (contains(github.event.issue.labels.*.name, 'add-building') || startsWith(github.event.issue.title, 'Add building:'))
+      && github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Add to buildings.yaml
+        id: add
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          set +e
+          RESULT="$(python scripts/add_building.py)"
+          STATUS=$?
+          echo "$RESULT"
+          {
+            echo "result<<EOF"
+            echo "$RESULT"
+            echo "EOF"
+            echo "ok=$([ $STATUS -eq 0 ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit
+        if: steps.add.outputs.ok == 'true'
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          git config user.name "price-tracker-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add buildings.yaml
+          git commit -m "Add building from issue #$ISSUE_NUMBER"
+          git pull --rebase --autostash
+          git push
+
+      - name: Reply and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ steps.add.outputs.result }}
+        run: |
+          gh issue comment ${{ github.event.issue.number }} --body "$RESULT"
+          if [ "${{ steps.add.outputs.ok }}" = "true" ]; then
+            gh issue close ${{ github.event.issue.number }}
+            gh workflow run scrape.yml
+          fi

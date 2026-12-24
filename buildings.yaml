@@ -1,0 +1,59 @@
+# Buildings to track. Add one from your phone with the "Add a building" form
+# (Issues -> New issue), or edit this file directly.
+#
+# platform: which scraper module to use (see scraper/platforms/).
+#   camden -> any camdenliving.com community
+#   jonah  -> sites built by Jonah Digital (footer says "Jonah Digital Agency"),
+#             e.g. Bond on Mint, Centro NoDa, 30Six NoDa, Mercury NoDa, Radius Dilworth
+#   entrata -> sites whose footer says "Powered By: Entrata", e.g. Hanover Dilworth.
+#             Use the page that shows the floor-plan list.
+#   simpson -> simpsonpropertygroup.com communities, e.g. Silos South End (tracks each apartment)
+# Only platforms with a module are allowed. A building on a new platform
+# needs that module written first.
+# active: set to false to pause a building without losing its history.
+
+buildings:
+  - name: Camden Grandview
+    platform: camden
+    url: https://www.camdenliving.com/apartments/charlotte-nc/camden-grandview
+    active: true
+
+  - name: Bond on Mint
+    platform: jonah
+    url: https://bondonmint.com/floorplans/
+    active: true
+
+  - name: Enclave at Radius Dilworth
+    platform: jonah
+    url: https://enclaveradiusdilworth.com/floorplans/
+    active: true
+
+  - name: Overlook at Radius Dilworth
+    platform: jonah
+    url: https://overlookradiusdilworth.com/floorplans/
+    active: true
+
+  - name: Centro NoDa
+    platform: jonah
+    url: https://centronoda.com/floorplans/
+    active: true
+
+  - name: Hanover Dilworth
+    platform: entrata
+    url: https://www.hanoverdilworth.com/charlotte/hanover-dilworth/conventional/
+    active: true
+
+  - name: Silos South End
+    platform: simpson
+    url: https://www.simpsonpropertygroup.com/apartments/charlotte-north-carolina/silos-south-end-uptown-sedgefield/apartment-floor-plans
+    active: true
+
+  - name: 30Six NoDa
+    platform: jonah
+    url: https://30sixnoda.com/floorplans/
+    active: true
+
+  - name: Mercury NoDa
+    platform: jonah
+    url: https://mercurynoda.com/floorplans/
+    active: true

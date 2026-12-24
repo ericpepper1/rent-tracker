@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Stand-in for an Entrata floor-plan widget: content is injected by JS and
+     only the selected bedroom tab is visible, like hanoverdilworth.com -->
+<html><body>
+<h1>Find Apartments for Rent in Dilworth Charlotte NC</h1>
+<div class="filter">FILTERED FOR<br>12/24/2026</div>
+<div><button>Plan</button><button>List</button><button>Fav</button></div>
+<nav id="tabs"></nav>
+<div id="rows"></div>
+<script>
+const DATA = {
+  "Studio":    [["A", "Studio, 1 Bath", "560 SqFt", "$1,687/month", "12mo lease", "1 Available"]],
+  "1 Bedroom": [["B1", "1 Bed, 1 Bath", "790 SqFt", "$2,464/month", "12mo lease", "3 Available"],
+                ["B2", "1 Bed, 1 Bath", "851 SqFt", "$2,575/month", "12mo lease", "2 Available"]],
+  "2 Bedroom": [["C1", "2 Beds, 2 Baths", "1,210 SqFt", "$3,395/month", "12mo lease", "1 Available"],
+                ["C2", "2 Beds, 2.5 Baths", "1,402 SqFt", "Call for pricing", "", ""]],
+  "3 Bedroom": [], "4 Bedroom": []
+};
+function show(tab) {
+  document.getElementById("rows").innerHTML = DATA[tab].map(r => `
+    <div class="row" style="display:flex;gap:40px">
+      <div>${r[0]}</div><div>${r[1]}</div><div>${r[2]}</div>
+      <div><div>Starting from</div><div>${r[3]}</div><button>Calculate</button><div>${r[4]}</div></div>
+      <div>${r[5]}</div>
+    </div>`).join("") || "<p>No floor plans match.</p>";
+}
+setTimeout(() => {   // simulate late-loading widget
+  document.getElementById("tabs").innerHTML =
+    Object.keys(DATA).map(t => `<a href="#" onclick="show('${t}');return false;">${t}</a> `).join("");
+  show("Studio");
+}, 400);
+</script>
+</body></html>

@@ -1,0 +1,32 @@
+name: Add a building
+description: Start tracking a new apartment complex
+title: "Add building: "
+labels: ["add-building"]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Building name
+      placeholder: Camden South End
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Website URL
+      description: The complex's own page (the one that lists available units and prices).
+      placeholder: https://www.camdenliving.com/apartments/charlotte-nc/camden-south-end
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Only platforms the tracker has a module for. A building on a different platform needs its module written first.
+      options:
+        - camden (camdenliving.com)
+        - jonah (sites built by Jonah Digital, e.g. Bond on Mint, Radius Dilworth)
+        - entrata (footer says "Powered By: Entrata", e.g. Hanover Dilworth)
+        - simpson (simpsonpropertygroup.com, e.g. Silos South End)
+    validations:
+      required: true

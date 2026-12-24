@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rent Tracker">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f5f2" media="(prefers-color-scheme: light)">
+<title>Rent Tracker</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1b1d21; --muted: #6b6f76; --line: #e6e3dc;
+    --accent: #2f5bd3; --down: #1a7f4b; --up: #b3412e; --warn: #a86a00; --chip: #ecebe6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1115; --card: #181b21; --ink: #eceef2; --muted: #9aa0a9; --line: #272b33;
+            --accent: #7ea2ff; --down: #4cc58a; --up: #ff8a73; --warn: #f0b84a; --chip: #232730; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         padding: env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom)); }
+  main { max-width: 680px; margin: 0 auto; padding: 0 14px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 2px 8px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.02em; }
+  .updated { color: var(--muted); font-size: 13px; }
+  .actions { display: flex; gap: 8px; margin: 6px 0 12px; }
+  .btn { flex: 1; text-align: center; text-decoration: none; padding: 11px 10px; border-radius: 12px;
+         font-weight: 600; background: var(--card); color: var(--accent); border: 1px solid var(--line); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
+  @media (prefers-color-scheme: dark) { .btn.primary { color: #0f1115; } }
+  .filters { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0 10px; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .chip { border: 0; background: var(--chip); color: var(--ink); padding: 7px 13px; border-radius: 999px;
+          font: inherit; font-size: 14px; white-space: nowrap; }
+  .chip[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .row2 { display: flex; gap: 10px; align-items: center; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .row2 input[type=number] { width: 110px; padding: 7px 9px; border-radius: 10px; border: 1px solid var(--line);
+          background: var(--card); color: var(--ink); font: inherit; }
+  .row2 label { display: flex; align-items: center; gap: 6px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin: 12px 0; overflow: hidden; }
+  .card-h { padding: 14px 14px 10px; display: flex; justify-content: space-between; gap: 10px; }
+  .card-h h2 { font-size: 17px; margin: 0; }
+  .card-h a { color: inherit; text-decoration: none; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; height: fit-content; white-space: nowrap;
+           background: var(--chip); color: var(--muted); }
+  .badge.warn { color: var(--warn); }
+  .plan { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 14px;
+          border-top: 1px solid var(--line); }
+  .plan.unlisted { opacity: .55; }
+  .pname { font-weight: 600; }
+  .pspec { color: var(--muted); font-size: 13px; }
+  .pnote { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .pnote b { color: var(--warn); font-weight: 600; }
+  .price { font-weight: 700; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
+  .delta { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
+  .delta.down { color: var(--down); } .delta.up { color: var(--up); } .delta.flat { color: var(--muted); }
+  .spark { grid-column: 1 / -1; margin-top: 6px; display: flex; align-items: center; gap: 10px;
+           color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .spark svg { flex: 1; height: 30px; }
+  .empty { color: var(--muted); padding: 14px; border-top: 1px solid var(--line); font-size: 14px; }
+  .none { text-align: center; color: var(--muted); padding: 40px 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Rent Tracker</h1>
+    <span class="updated" id="updated"></span>
+  </header>
+  <div class="actions" id="actions" hidden>
+    <a class="btn primary" id="add">+ Add building</a>
+    <a class="btn" id="run">Run now</a>
+  </div>
+  <div class="filters">
+    <div class="chips" id="beds"></div>
+    <div class="row2">
+      <label>Max $ <input type="number" id="max" inputmode="numeric" placeholder="any" step="50"></label>
+      <label><input type="checkbox" id="unlisted"> Show no-longer-listed</label>
+    </div>
+  </div>
+  <div id="list"><p class="none">Loading…</p></div>
+</main>
+<script>
+const BEDS = [["all", "All"], ["0", "Studio"], ["1", "1 bed"], ["2", "2 bed"], ["3", "3+ bed"]];
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("rt:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("rt:" + k, JSON.stringify(v)); } catch {} }
+};
+const state = { beds: store.get("beds", "all"), max: store.get("max", ""), unlisted: store.get("unlisted", false) };
+let DATA = null;
+
+const $ = (id) => document.getElementById(id);
+const money = (n) => "$" + Math.round(n).toLocaleString();
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const bedLabel = (b) => b === 0 ? "Studio" : b == null ? "" : `${+b} bd`;
+
+function spark(series) {
+  const w = 240, h = 30, p = 3;
+  const ys = series.map((s) => s[1]);
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  if (series.length < 2) return "";
+  const x = (i) => p + (i * (w - 2 * p)) / (series.length - 1);
+  const y = (v) => hi === lo ? h / 2 : h - p - ((v - lo) * (h - 2 * p)) / (hi - lo);
+  const d = series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(s[1]).toFixed(1)}`).join("");
+  const last = series[series.length - 1];
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
+    <path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+    <circle cx="${x(series.length - 1)}" cy="${y(last[1])}" r="2.6" fill="var(--accent)"/></svg>`;
+}
+
+function matches(p) {
+  if (!state.unlisted && !p.listed) return false;
+  if (state.beds !== "all") {
+    const b = p.beds;
+    if (state.beds === "3" ? !(b >= 3) : b !== +state.beds) return false;
+  }
+  if (state.max && p.price > +state.max) return false;
+  return true;
+}
+
+function render() {
+  BEDS.forEach(([v]) => { const c = $("bed-" + v); if (c) c.setAttribute("aria-pressed", String(state.beds === v)); });
+  if (!DATA) return;
+  const cards = DATA.buildings.filter((b) => b.active !== false).map((b) => {
+    const plans = b.plans.filter(matches);
+    const run = b.last_run;
+    const bad = run && run.status !== "ok";
+    const badge = bad ? `<span class="badge warn" title="${esc(run.message || "")}">⚠ ${run.status === "empty" ? "found nothing" : "error"}</span>`
+                      : `<span class="badge">${b.plans.filter((p) => p.listed).length} listed</span>`;
+    const rows = plans.map((p) => {
+      const change = p.price - p.first_price;
+      const cls = change < 0 ? "down" : change > 0 ? "up" : "flat";
+      const deltaText = change ? `${change < 0 ? "↓" : "↑"} ${money(Math.abs(change))} since first seen` : "no change yet";
+      const spec = [bedLabel(p.beds), p.baths != null ? `${+p.baths} ba` : "", p.sqft ? `${p.sqft.toLocaleString()} sf` : "",
+                    p.sqft ? `$${(p.price / p.sqft).toFixed(2)}/sf` : ""]
+                   .filter(Boolean).join(" · ");
+      const isDate = /^(tomorrow|today|now|\d{1,2}\/\d{1,2}\/\d{2,4})$/i.test(p.available || "");
+      const avail = p.listed ? (isDate ? `Avail. ${esc(p.available)}` : "") : `Last seen ${esc(p.history[p.history.length - 1][0])}`;
+      const note = p.listed && p.available && !isDate
+        ? `<div class="pnote">${esc(p.available).replace(/(Only \d+ left!?)/i, "<b>$1</b>")}</div>` : "";
+      return `<div class="plan ${p.listed ? "" : "unlisted"}">
+        <div><div class="pname">${esc(p.plan)}${p.unit ? ` · #${esc(p.unit)}` : ""}</div><div class="pspec">${esc(spec)}</div>${note}</div>
+        <div><div class="price">${money(p.price)}</div><div class="delta ${cls}">${deltaText}</div></div>
+        <div class="spark"><span>${avail}</span>${spark(p.history)}${p.low !== p.high ? `<span>${money(p.low)}–${money(p.high)}</span>` : ""}</div>
+      </div>`;
+    }).join("");
+    return `<section class="card">
+      <div class="card-h"><div><h2><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a></h2>
+        <div class="meta">${b.last_scraped ? "Checked " + esc(b.last_scraped) : "Not scraped yet"}</div></div>${badge}</div>
+      ${rows || `<div class="empty">${b.plans.length ? "Nothing matches your filters." : "No prices yet — they'll appear after the next run."}</div>`}
+    </section>`;
+  }).join("");
+  $("list").innerHTML = cards || `<p class="none">No buildings yet. Tap “Add building”.</p>`;
+}
+
+function setup() {
+  $("beds").innerHTML = BEDS.map(([v, l]) => `<button class="chip" id="bed-${v}" data-v="${v}">${l}</button>`).join("");
+  $("beds").addEventListener("click", (e) => { const v = e.target.dataset.v; if (!v) return; state.beds = v; store.set("beds", v); render(); });
+  $("max").value = state.max;
+  $("max").addEventListener("input", (e) => { state.max = e.target.value; store.set("max", state.max); render(); });
+  $("unlisted").checked = state.unlisted;
+  $("unlisted").addEventListener("change", (e) => { state.unlisted = e.target.checked; store.set("unlisted", state.unlisted); render(); });
+}
+
+async function load() {
+  setup(); render();
+  try {
+    const res = await fetch("data.json?t=" + Date.now());
+    DATA = await res.json();
+  } catch (e) {
+    $("list").innerHTML = `<p class="none">Couldn't load data.json yet. It appears after the first run.</p>`;
+    return;
+  }
+  if (DATA.generated) $("updated").textContent = "Updated " + new Date(DATA.generated).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const repo = DATA.repo || (location.hostname.endsWith("github.io") ? `${location.hostname.split(".")[0]}/${location.pathname.split("/")[1]}` : "");
+  if (repo) {
+    $("add").href = `https://github.com/${repo}/issues/new?template=add-building.yml`;
+    $("run").href = `https://github.com/${repo}/actions/workflows/scrape.yml`;
+    $("actions").hidden = false;
+  }
+  render();
+}
+load();
+</script>
+</body>
