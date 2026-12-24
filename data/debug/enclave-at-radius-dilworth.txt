@@ -1,4 +1,4 @@
-url: 
-status: None
-saved: 2026-12-24T19:03
+url: https://enclaveradiusdilworth.com/floorplans/
+status: no response (ConnectTimeout), attempt 3
+saved: 2026-12-24T19:34
 
