@@ -18,9 +18,15 @@ concurrency:
   group: scrape
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash   # -eo pipefail: a failing command inside "| tee" still fails the step
+
 jobs:
   scrape:
     runs-on: ubuntu-latest
+    env:
+      LOG: /tmp/run.log
     steps:
       - uses: actions/checkout@v4
 
@@ -29,22 +35,24 @@ jobs:
           python-version: "3.12"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - name: Install Python packages
+        run: pip install -r requirements.txt 2>&1 | tee -a "$LOG" | tail -5
 
       - name: Install headless browser (for Entrata sites)
-        run: python -m playwright install --with-deps chromium
+        run: python -m playwright install --with-deps chromium 2>&1 | tee -a "$LOG" | tail -5
 
       - name: Scrape all buildings
         env:
           ONLY: ${{ inputs.only }}
         run: |
-          if [ -n "$ONLY" ]; then python -m scraper.run "$ONLY"; else python -m scraper.run; fi
+          if [ -n "$ONLY" ]; then python -m scraper.run "$ONLY"; else python -m scraper.run; fi 2>&1 | tee -a "$LOG"
 
       - name: Build dashboard data
-        run: python -m scraper.export
+        run: python -m scraper.export 2>&1 | tee -a "$LOG"
 
       - name: Save results
         run: |
+          exec > >(tee -a "$LOG") 2>&1
           git config user.name "price-tracker-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A data/prices.db docs/data.json data/debug
@@ -66,3 +74,14 @@ jobs:
               gh issue create --title "Scraper needs attention" --label scrape-problem --body "$BODY"
             fi
           fi
+
+      - name: Report a failed run (posts the log so it can be diagnosed without opening Actions)
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAIL="$( [ -f "$LOG" ] && tail -n 60 "$LOG" | cut -c1-300 || echo '(no log captured -- failed before the first step)')"
+          BODY="$(printf 'The run on %s **failed** before finishing.\n\nLast lines of the log:\n\n```\n%s\n```\n\nFull log: %s/%s/actions/runs/%s' "$(date +%F)" "$TAIL" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          gh label create scrape-problem --color d73a4a --force >/dev/null
+          OPEN=$(gh issue list --label scrape-problem --state open --json number --jq '.[0].number')
+          if [ -n "$OPEN" ]; then gh issue comment "$OPEN" --body "$BODY"; else gh issue create --title "Scraper needs attention" --label scrape-problem --body "$BODY"; fi
