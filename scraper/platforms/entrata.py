@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 
-from .base import Listing, platform, to_int, to_float, plausible_rent, dedupe, USER_AGENT
+from .base import Listing, platform, to_int, to_float, plausible_rent, dedupe, USER_AGENT, remember_page
 
 SPEC = re.compile(r"^(?P<beds>Studio|\d(?:\.\d)?\s*Bed(?:room)?s?)\s*,\s*(?P<baths>\d(?:\.\d)?)\s*Baths?$", re.I)
 SQFT = re.compile(r"^(?P<sqft>\d[\d,]*)(?:\s*-\s*\d[\d,]*)?\s*Sq\.?\s*Ft\.?$", re.I)
@@ -106,7 +106,9 @@ def render_all_tabs(url: str, timeout_ms: int = 30000) -> str:
             except Exception:
                 continue
         browser.close()
-    return "\n".join(chunks)
+    text = "\n".join(chunks)
+    remember_page(url, "rendered", text)
+    return text
 
 
 @platform("entrata")

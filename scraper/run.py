@@ -13,12 +13,36 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+import re
+
+from bs4 import BeautifulSoup
+
 from . import storage
 from .platforms import PLATFORMS
+from .platforms.base import LAST_PAGE
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG = ROOT / "buildings.yaml"
 PROBLEMS_FILE = ROOT / "data" / "problems.md"   # read by the workflow to open an alert issue
+DEBUG_DIR = ROOT / "data" / "debug"              # page text saved when a building finds nothing
+
+
+def slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def save_debug(name: str) -> None:
+    """Save the visible text of the page we got, so a human (or Claude) can see why parsing failed."""
+    DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+    raw = LAST_PAGE.get("text") or ""
+    text = raw if LAST_PAGE.get("status") == "rendered" else BeautifulSoup(raw, "html.parser").get_text("\n")
+    text = re.sub(r"\n\s*\n+", "\n", text)[:60000]
+    header = f"url: {LAST_PAGE.get('url')}\nstatus: {LAST_PAGE.get('status')}\nsaved: {dt.datetime.now().isoformat(timespec='minutes')}\n\n"
+    (DEBUG_DIR / f"{slug(name)}.txt").write_text(header + text)
+
+
+def clear_debug(name: str) -> None:
+    (DEBUG_DIR / f"{slug(name)}.txt").unlink(missing_ok=True)
 
 
 def load_buildings() -> list[dict]:
@@ -42,17 +66,23 @@ def main(argv: list[str]) -> int:
             storage.save_run(conn, day, name, "error", 0, msg)
             problems.append(f"- **{name}**: {msg}")
             continue
+        LAST_PAGE.update(url="", status=None, text="")
         try:
             listings = scrape(url)
             status = "ok" if listings else "empty"
             storage.save_listings(conn, day, name, listings)
             storage.save_run(conn, day, name, status, len(listings))
             print(f"[{status}] {name}: {len(listings)} listings")
-            if not listings:
+            if listings:
+                clear_debug(name)
+            else:
+                save_debug(name)
                 problems.append(f"- **{name}** ({plat}): found 0 listings -- the site may have changed "
-                                f"its layout, or nothing is listed right now. {url}")
+                                f"its layout, or nothing is listed right now. Page text saved to "
+                                f"`data/debug/{slug(name)}.txt`. {url}")
         except Exception as e:  # keep going so one broken site doesn't stop the rest
             storage.save_run(conn, day, name, "error", 0, str(e)[:300])
+            save_debug(name)
             problems.append(f"- **{name}** ({plat}): `{type(e).__name__}: {str(e)[:200]}`")
             print(f"[error] {name}: {e}")
             traceback.print_exc()

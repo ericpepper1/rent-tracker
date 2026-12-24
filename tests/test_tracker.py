@@ -79,6 +79,7 @@ def test_run_and_export(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "DB_PATH", db)
     monkeypatch.setattr(storage.connect, "__defaults__", (db,))
     monkeypatch.setattr(run, "PROBLEMS_FILE", tmp_path / "problems.md")
+    monkeypatch.setattr(run, "DEBUG_DIR", tmp_path / "debug")
     html = (FIX / "camden_sample.html").read_text()
     monkeypatch.setitem(PLATFORMS, "camden", lambda url: camden.parse(html))
     monkeypatch.setitem(PLATFORMS, "jonah", lambda url: [Listing(plan="S1", price=1731, beds=0)])
@@ -91,7 +92,14 @@ def test_run_and_export(tmp_path, monkeypatch):
     conn.execute("INSERT INTO observations VALUES ('2026-11-01','Camden Grandview','B6','',2469,2,2,1319,'')")
     conn.commit()
 
+    # simulate an older day with a successful run
+    conn.execute("INSERT INTO runs VALUES ('2026-11-01','Camden Grandview','ok',1,'')")
+    conn.commit()
     data = export.build()
+    assert data["trends"]["Camden Grandview"]["2"][0] == ["2026-11-01", 2469]
+    b6_change = next(c for c in data["changes"] if c["plan"] == "B6")
+    assert (b6_change["type"], b6_change["old"], b6_change["price"]) == ("price", 2469, 2369)
+    assert any(c["type"] == "new" and c["plan"] == "A2" for c in data["changes"])
     b = next(x for x in data["buildings"] if x["name"] == "Camden Grandview")
     b6 = next(p for p in b["plans"] if p["plan"] == "B6")
     assert b6["price"] == 2369 and b6["first_price"] == 2469 and b6["listed"]
@@ -105,12 +113,19 @@ def test_empty_result_is_flagged(tmp_path, monkeypatch):
     db = tmp_path / "prices.db"
     monkeypatch.setattr(storage.connect, "__defaults__", (db,))
     monkeypatch.setattr(run, "PROBLEMS_FILE", tmp_path / "problems.md")
-    monkeypatch.setitem(PLATFORMS, "camden", lambda url: [])
+    monkeypatch.setattr(run, "DEBUG_DIR", tmp_path / "debug")
+    from scraper.platforms.base import remember_page
+    def empty(url):
+        remember_page(url, 200, "<html><body><h1>Checking your browser</h1></body></html>")
+        return []
+    monkeypatch.setitem(PLATFORMS, "camden", empty)
     monkeypatch.setitem(PLATFORMS, "jonah", lambda url: [])
     monkeypatch.setitem(PLATFORMS, "entrata", lambda url: [])
     monkeypatch.setitem(PLATFORMS, "simpson", lambda url: [])
     run.main([])
     assert "found 0 listings" in (tmp_path / "problems.md").read_text()
+    saved = (tmp_path / "debug" / "camden-grandview.txt").read_text()
+    assert "status: 200" in saved and "Checking your browser" in saved
 
 
 def test_jonah_bond_on_mint():
@@ -208,3 +223,10 @@ def test_jonah_greystar_noda_cards():
     assert set(found) == {"S1", "A4-Den", "A4"}
     assert found["S1"].price == 1156 and found["A4-Den"].price == 1803
     assert "15-mo term" in found["A4"].available and found["A4"].available.startswith("Only 1 left!")
+
+
+def test_camden_live_layout_and_nearby_section():
+    found = {l.plan: l for l in camden.parse((FIX / "camden_live_2026.html").read_text())}
+    assert set(found) == {"A2", "B1", "B3", "B6", "C1.2"}          # nearby-community cards ignored
+    assert (found["B6"].price, found["B6"].beds, found["B6"].sqft, found["B6"].available) == (2309, 2.0, 1319, "12/26/2026")
+    assert (found["C1.2"].beds, found["C1.2"].baths) == (3.0, 2.5)

@@ -45,6 +45,11 @@ def platform(name: str):
 
 # ---- helpers -----------------------------------------------------------------
 _last_request = 0.0
+LAST_PAGE = {"url": "", "status": None, "text": ""}   # what the last fetch got (saved when a scrape finds nothing)
+
+
+def remember_page(url: str, status, content: str) -> None:
+    LAST_PAGE.update(url=url, status=status, text=content)
 
 
 def fetch(url: str, timeout: int = 30) -> str:
@@ -54,6 +59,7 @@ def fetch(url: str, timeout: int = 30) -> str:
         time.sleep(wait)
     resp = requests.get(url, headers={"User-Agent": USER_AGENT, "Accept-Language": "en-US"}, timeout=timeout)
     _last_request = time.time()
+    remember_page(url, resp.status_code, resp.text)
     resp.raise_for_status()
     return resp.text
 

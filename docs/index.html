@@ -11,14 +11,15 @@
 <title>Rent Tracker</title>
 <style>
   :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #1b1d21; --muted: #6b6f76; --line: #e6e3dc;
-    --accent: #2f5bd3; --down: #1a7f4b; --up: #b3412e; --warn: #a86a00; --chip: #ecebe6;
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1b1d21; --muted: #6b6f76; --line: #e6e3dc; --grid: #eeebe5;
+    --accent: #2f5bd3; --down: #1a7f4b; --up: #b3412e; --warn: #a86a00; --warnbg: #fdf3df; --chip: #ecebe6;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #0f1115; --card: #181b21; --ink: #eceef2; --muted: #9aa0a9; --line: #272b33;
-            --accent: #7ea2ff; --down: #4cc58a; --up: #ff8a73; --warn: #f0b84a; --chip: #232730; }
+    :root { --bg: #0f1115; --card: #181b21; --ink: #eceef2; --muted: #9aa0a9; --line: #272b33; --grid: #22262d;
+            --accent: #7ea2ff; --down: #4cc58a; --up: #ff8a73; --warn: #f0b84a; --warnbg: #2a2213; --chip: #232730; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
          padding: env(safe-area-inset-top) 0 calc(24px + env(safe-area-inset-bottom)); }
@@ -26,11 +27,18 @@
   header { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 2px 8px; }
   h1 { font-size: 24px; margin: 0; letter-spacing: -0.02em; }
   .updated { color: var(--muted); font-size: 13px; }
-  .actions { display: flex; gap: 8px; margin: 6px 0 12px; }
+  .actions { display: flex; gap: 8px; margin: 6px 0 10px; }
   .btn { flex: 1; text-align: center; text-decoration: none; padding: 11px 10px; border-radius: 12px;
          font-weight: 600; background: var(--card); color: var(--accent); border: 1px solid var(--line); }
   .btn.primary { background: var(--accent); color: #fff; border-color: transparent; }
   @media (prefers-color-scheme: dark) { .btn.primary { color: #0f1115; } }
+  .alert { display: block; text-decoration: none; color: var(--warn); background: var(--warnbg);
+           border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; font-size: 14px; }
+  .alert b { font-weight: 600; }
+  .seg { display: flex; background: var(--chip); border-radius: 12px; padding: 3px; margin: 2px 0 6px; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600;
+                font-size: 14px; padding: 8px 4px; border-radius: 9px; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .filters { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0 10px; }
   .chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
   .chip { border: 0; background: var(--chip); color: var(--ink); padding: 7px 13px; border-radius: 999px;
@@ -47,20 +55,42 @@
   .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
   .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; height: fit-content; white-space: nowrap;
            background: var(--chip); color: var(--muted); }
-  .badge.warn { color: var(--warn); }
+  .badge.warn { color: var(--warn); background: var(--warnbg); }
   .plan { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 11px 14px;
-          border-top: 1px solid var(--line); }
+          border-top: 1px solid var(--line); cursor: pointer; -webkit-tap-highlight-color: transparent; }
   .plan.unlisted { opacity: .55; }
   .pname { font-weight: 600; }
   .pspec { color: var(--muted); font-size: 13px; }
   .pnote { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
   .pnote b { color: var(--warn); font-weight: 600; }
   .price { font-weight: 700; font-size: 17px; text-align: right; font-variant-numeric: tabular-nums; }
-  .delta { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
-  .delta.down { color: var(--down); } .delta.up { color: var(--up); } .delta.flat { color: var(--muted); }
+  .delta { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .down { color: var(--down); } .up { color: var(--up); } .flat { color: var(--muted); }
   .spark { grid-column: 1 / -1; margin-top: 6px; display: flex; align-items: center; gap: 10px;
            color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
-  .spark svg { flex: 1; height: 30px; }
+  .spark svg { flex: 1; height: 26px; }
+  .detail { grid-column: 1 / -1; margin-top: 8px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .stat { background: var(--chip); border-radius: 10px; padding: 7px 9px; }
+  .stat .k { font-size: 11.5px; color: var(--muted); }
+  .stat .v { font-weight: 600; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .log { margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .log li { display: flex; justify-content: space-between; padding: 4px 0; border-top: 1px dashed var(--line); }
+  .chart { width: 100%; height: auto; display: block; }
+  .chart text { fill: var(--muted); font-size: 10px; font-family: inherit; }
+  .legend { list-style: none; margin: 0; padding: 0; }
+  .legend li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center;
+               padding: 9px 14px; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; }
+  .legend .v { font-weight: 700; }
+  .legend .d { font-size: 12.5px; min-width: 64px; text-align: right; }
+  .day { font-size: 13px; font-weight: 600; color: var(--muted); padding: 12px 14px 4px; }
+  .chg { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 8px 14px;
+         border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .chg .ic { font-weight: 700; text-align: center; }
+  .chg .sub { color: var(--muted); font-size: 12.5px; }
+  .chg .amt { text-align: right; }
+  .hint { color: var(--muted); font-size: 13px; padding: 0 14px 12px; }
   .empty { color: var(--muted); padding: 14px; border-top: 1px solid var(--line); font-size: 14px; }
   .none { text-align: center; color: var(--muted); padding: 40px 10px; }
 </style>
@@ -75,9 +105,15 @@
     <a class="btn primary" id="add">+ Add building</a>
     <a class="btn" id="run">Run now</a>
   </div>
+  <a class="alert" id="alert" hidden></a>
+  <div class="seg" id="views">
+    <button data-v="buildings">Buildings</button>
+    <button data-v="compare">Compare</button>
+    <button data-v="changes">Changes</button>
+  </div>
   <div class="filters">
     <div class="chips" id="beds"></div>
-    <div class="row2">
+    <div class="row2" id="row2">
       <label>Max $ <input type="number" id="max" inputmode="numeric" placeholder="any" step="50"></label>
       <label><input type="checkbox" id="unlisted"> Show no-longer-listed</label>
     </div>
@@ -86,84 +122,205 @@
 </main>
 <script>
 const BEDS = [["all", "All"], ["0", "Studio"], ["1", "1 bed"], ["2", "2 bed"], ["3", "3+ bed"]];
+const COLORS = ["#2f6fde", "#e0662f", "#1f9e74", "#b54bc9", "#d4a017", "#d1495b", "#3aa7c8", "#7d8a2e", "#8c6d5a", "#5b6ad0"];
 const store = {
   get(k, d) { try { const v = localStorage.getItem("rt:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem("rt:" + k, JSON.stringify(v)); } catch {} }
 };
-const state = { beds: store.get("beds", "all"), max: store.get("max", ""), unlisted: store.get("unlisted", false) };
+const state = { view: store.get("view", "buildings"), beds: store.get("beds", "all"), max: store.get("max", ""),
+                unlisted: store.get("unlisted", false), open: new Set() };
 let DATA = null;
 
 const $ = (id) => document.getElementById(id);
 const money = (n) => "$" + Math.round(n).toLocaleString();
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bedLabel = (b) => b === 0 ? "Studio" : b == null ? "" : `${+b} bd`;
+const dayMs = (d) => Date.parse(d + "T12:00:00");
+const fmtDay = (d, year) => new Date(dayMs(d)).toLocaleDateString(undefined, year ? { month: "short", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
+const bucketOf = (b) => b == null ? null : b >= 3 ? "3" : String(Math.trunc(b));
+const deltaHtml = (d, suffix = "") => d ? `<span class="${d < 0 ? "down" : "up"}">${d < 0 ? "↓" : "↑"} ${money(Math.abs(d))}${suffix}</span>` : `<span class="flat">no change${suffix ? "" : ""}</span>`;
+const daysBetween = (a, b) => Math.round((dayMs(b) - dayMs(a)) / 864e5);
+
+function priceAgo(series, days) {      // price on or before `days` ago
+  if (!series.length) return null;
+  const cutoff = dayMs(series[series.length - 1][0]) - days * 864e5;
+  let v = null;
+  for (const [d, p] of series) { if (dayMs(d) <= cutoff) v = p; else break; }
+  return v;
+}
 
 function spark(series) {
-  const w = 240, h = 30, p = 3;
-  const ys = series.map((s) => s[1]);
-  const lo = Math.min(...ys), hi = Math.max(...ys);
   if (series.length < 2) return "";
-  const x = (i) => p + (i * (w - 2 * p)) / (series.length - 1);
+  const w = 240, h = 26, p = 3, ys = series.map((s) => s[1]);
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  const x0 = dayMs(series[0][0]), x1 = dayMs(series[series.length - 1][0]) || x0 + 1;
+  const x = (d) => p + ((dayMs(d) - x0) * (w - 2 * p)) / Math.max(1, x1 - x0);
   const y = (v) => hi === lo ? h / 2 : h - p - ((v - lo) * (h - 2 * p)) / (hi - lo);
-  const d = series.map((s, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(s[1]).toFixed(1)}`).join("");
-  const last = series[series.length - 1];
+  const d = series.map((s, i) => `${i ? "L" : "M"}${x(s[0]).toFixed(1)},${y(s[1]).toFixed(1)}`).join("");
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true">
-    <path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
-    <circle cx="${x(series.length - 1)}" cy="${y(last[1])}" r="2.6" fill="var(--accent)"/></svg>`;
+    <path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
-function matches(p) {
-  if (!state.unlisted && !p.listed) return false;
-  if (state.beds !== "all") {
-    const b = p.beds;
-    if (state.beds === "3" ? !(b >= 3) : b !== +state.beds) return false;
+// Line chart with date + price axes. lines: [{color, points: [[day, price]]}]
+function chart(lines, height = 170) {
+  const pts = lines.flatMap((l) => l.points);
+  if (!pts.length) return "";
+  const W = 340, H = height, L = 44, R = 10, T = 10, B = 22;
+  const xs = pts.map((p) => dayMs(p[0])), ys = pts.map((p) => p[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (x0 === x1) { x0 -= 3 * 864e5; x1 += 3 * 864e5; }
+  let lo = Math.min(...ys), hi = Math.max(...ys);
+  const pad = Math.max(25, (hi - lo) * 0.12); lo -= pad; hi += pad;
+  const X = (d) => L + ((dayMs(d) - x0) / (x1 - x0)) * (W - L - R);
+  const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  let g = "";
+  for (let i = 0; i <= 3; i++) {
+    const v = lo + ((hi - lo) * i) / 3, yy = Y(v).toFixed(1);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--grid)"/>`;
+    g += `<text x="${L - 6}" y="${+yy + 3}" text-anchor="end">${money(v)}</text>`;
   }
-  if (state.max && p.price > +state.max) return false;
-  return true;
+  const ticks = [x0, (x0 + x1) / 2, x1];
+  ticks.forEach((t, i) => {
+    const d = new Date(t).toISOString().slice(0, 10);
+    g += `<text x="${X(d).toFixed(1)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${fmtDay(d)}</text>`;
+  });
+  for (const l of lines) {
+    if (!l.points.length) continue;
+    // step line: price holds until it changes
+    let d = "";
+    l.points.forEach(([day, p], i) => {
+      const xx = X(day).toFixed(1), yy = Y(p).toFixed(1);
+      d += i ? `H${xx}V${yy}` : `M${xx},${yy}`;
+    });
+    g += `<path d="${d}" fill="none" stroke="${l.color}" stroke-width="2" stroke-linejoin="round"/>`;
+    const last = l.points[l.points.length - 1];
+    g += `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="3.2" fill="${l.color}"/>`;
+    if (l.points.length === 1) g += `<circle cx="${X(last[0]).toFixed(1)}" cy="${Y(last[1]).toFixed(1)}" r="5" fill="none" stroke="${l.color}" opacity=".4"/>`;
+  }
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Price history chart">${g}</svg>`;
 }
 
-function render() {
-  BEDS.forEach(([v]) => { const c = $("bed-" + v); if (c) c.setAttribute("aria-pressed", String(state.beds === v)); });
-  if (!DATA) return;
+function changeLog(series) {
+  const rows = [];
+  series.forEach(([d, p], i) => {
+    if (i === 0) rows.push(`<li><span>${fmtDay(d, true)} · first seen</span><span>${money(p)}</span></li>`);
+    else if (p !== series[i - 1][1]) rows.push(`<li><span>${fmtDay(d, true)} · ${deltaHtml(p - series[i - 1][1])}</span><span>${money(p)}</span></li>`);
+  });
+  return `<ul class="log">${rows.reverse().join("")}</ul>`;
+}
+
+function bedsMatch(b) {
+  if (state.beds === "all") return true;
+  return state.beds === "3" ? b >= 3 : b === +state.beds;
+}
+
+function renderBuildings() {
   const cards = DATA.buildings.filter((b) => b.active !== false).map((b) => {
-    const plans = b.plans.filter(matches);
-    const run = b.last_run;
-    const bad = run && run.status !== "ok";
-    const badge = bad ? `<span class="badge warn" title="${esc(run.message || "")}">⚠ ${run.status === "empty" ? "found nothing" : "error"}</span>`
+    const plans = b.plans.filter((p) => (state.unlisted || p.listed) && bedsMatch(p.beds) && !(state.max && p.price > +state.max));
+    const run = b.last_run, bad = run && run.status !== "ok";
+    const badge = bad ? `<span class="badge warn">⚠ ${run.status === "empty" ? "found nothing" : "error"}</span>`
                       : `<span class="badge">${b.plans.filter((p) => p.listed).length} listed</span>`;
     const rows = plans.map((p) => {
+      const id = `${b.name}|${p.plan}|${p.unit}`;
+      const open = state.open.has(id);
       const change = p.price - p.first_price;
-      const cls = change < 0 ? "down" : change > 0 ? "up" : "flat";
-      const deltaText = change ? `${change < 0 ? "↓" : "↑"} ${money(Math.abs(change))} since first seen` : "no change yet";
       const spec = [bedLabel(p.beds), p.baths != null ? `${+p.baths} ba` : "", p.sqft ? `${p.sqft.toLocaleString()} sf` : "",
-                    p.sqft ? `$${(p.price / p.sqft).toFixed(2)}/sf` : ""]
-                   .filter(Boolean).join(" · ");
+                    p.sqft ? `$${(p.price / p.sqft).toFixed(2)}/sf` : ""].filter(Boolean).join(" · ");
       const isDate = /^(tomorrow|today|now|\d{1,2}\/\d{1,2}\/\d{2,4})$/i.test(p.available || "");
-      const avail = p.listed ? (isDate ? `Avail. ${esc(p.available)}` : "") : `Last seen ${esc(p.history[p.history.length - 1][0])}`;
+      const left = p.listed ? (isDate ? `Avail. ${esc(p.available)}` : "") : `Last seen ${fmtDay(p.last_seen)}`;
       const note = p.listed && p.available && !isDate
-        ? `<div class="pnote">${esc(p.available).replace(/(Only \d+ left!?)/i, "<b>$1</b>")}</div>` : "";
-      return `<div class="plan ${p.listed ? "" : "unlisted"}">
+        ? `<div class="pnote">${esc(p.available).replace(/(Only \d+ left!?|\d+ available)/i, "<b>$1</b>")}</div>` : "";
+      const tracked = daysBetween(p.first_seen, p.last_seen);
+      const detail = open ? `<div class="detail">
+          ${chart([{ color: "var(--accent)", points: p.history }])}
+          <div class="stats">
+            <div class="stat"><div class="k">First seen</div><div class="v">${money(p.first_price)}</div></div>
+            <div class="stat"><div class="k">Low</div><div class="v">${money(p.low)}</div></div>
+            <div class="stat"><div class="k">High</div><div class="v">${money(p.high)}</div></div>
+          </div>
+          <div class="pnote" style="margin-top:6px">Tracked ${tracked ? tracked + " days" : "since " + fmtDay(p.first_seen, true)}${p.listed ? "" : " · no longer listed"}</div>
+          ${changeLog(p.history)}
+        </div>` : "";
+      return `<div class="plan ${p.listed ? "" : "unlisted"}" data-id="${esc(id)}">
         <div><div class="pname">${esc(p.plan)}${p.unit ? ` · #${esc(p.unit)}` : ""}</div><div class="pspec">${esc(spec)}</div>${note}</div>
-        <div><div class="price">${money(p.price)}</div><div class="delta ${cls}">${deltaText}</div></div>
-        <div class="spark"><span>${avail}</span>${spark(p.history)}${p.low !== p.high ? `<span>${money(p.low)}–${money(p.high)}</span>` : ""}</div>
+        <div><div class="price">${money(p.price)}</div><div class="delta">${change ? deltaHtml(change, " since first seen") : '<span class="flat">no change yet</span>'}</div></div>
+        ${open ? detail : `<div class="spark"><span>${left}</span>${spark(p.history)}</div>`}
       </div>`;
     }).join("");
     return `<section class="card">
       <div class="card-h"><div><h2><a href="${esc(b.url)}" target="_blank" rel="noopener">${esc(b.name)}</a></h2>
-        <div class="meta">${b.last_scraped ? "Checked " + esc(b.last_scraped) : "Not scraped yet"}</div></div>${badge}</div>
-      ${rows || `<div class="empty">${b.plans.length ? "Nothing matches your filters." : "No prices yet — they'll appear after the next run."}</div>`}
+        <div class="meta">${b.last_scraped ? "Checked " + fmtDay(b.last_scraped) : "Not scraped yet"}</div></div>${badge}</div>
+      ${rows || `<div class="empty">${b.plans.length ? "Nothing matches your filters." : bad ? "No prices yet. The last run couldn't read this site." : "No prices yet. They'll appear after the next run."}</div>`}
     </section>`;
   }).join("");
-  $("list").innerHTML = cards || `<p class="none">No buildings yet. Tap “Add building”.</p>`;
+  return (cards ? `<p class="hint" style="padding:0 2px">Tap a floor plan to see its full price history.</p>` + cards
+                : `<p class="none">No buildings yet. Tap “Add building”.</p>`);
+}
+
+function renderCompare() {
+  const beds = state.beds === "all" ? "1" : state.beds;
+  const label = BEDS.find(([v]) => v === beds)[1];
+  const lines = [];
+  DATA.buildings.filter((b) => b.active !== false).forEach((b, i) => {
+    const pts = (DATA.trends?.[b.name]?.[beds]) || [];
+    if (pts.length) lines.push({ name: b.name, color: COLORS[i % COLORS.length], points: pts });
+  });
+  if (!lines.length) return `<section class="card"><div class="empty">No ${label.toLowerCase()} prices tracked yet.</div></section>`;
+  lines.sort((a, b) => a.points[a.points.length - 1][1] - b.points[b.points.length - 1][1]);
+  const span = Math.max(...lines.map((l) => daysBetween(l.points[0][0], l.points[l.points.length - 1][0])));
+  const legend = lines.map((l) => {
+    const now = l.points[l.points.length - 1][1], ago = priceAgo(l.points, 30), first = l.points[0][1];
+    const d = ago != null ? now - ago : now - first;
+    return `<li><span class="sw" style="background:${l.color}"></span><span>${esc(l.name)}</span>
+      <span class="v">${money(now)}</span><span class="d">${deltaHtml(d)}</span></li>`;
+  }).join("");
+  return `<section class="card">
+    <div class="card-h"><div><h2>Lowest ${label.toLowerCase()} rent</h2>
+      <div class="meta">Cheapest listed ${label.toLowerCase()} at each building, by day${state.beds === "all" ? " · pick a bedroom count above" : ""}</div></div></div>
+    <div style="padding:0 8px 6px">${chart(lines, 210)}</div>
+    ${span < 2 ? `<p class="hint">History builds up with each daily run. Lines will appear as prices move.</p>` : ""}
+    <ul class="legend">${legend}</ul>
+    <p class="hint" style="padding-top:8px">Change column: vs. 30 days ago (or first seen, if newer).</p>
+  </section>`;
+}
+
+function renderChanges() {
+  const list = (DATA.changes || []).filter((c) => bedsMatch(c.beds));
+  if (!list.length) return `<section class="card"><div class="empty">No price changes yet. Every increase, drop, new listing and removal will show up here.</div></section>`;
+  let html = "", cur = null;
+  for (const c of list.slice(0, 200)) {
+    if (c.day !== cur) { cur = c.day; html += `<div class="day">${fmtDay(c.day, true)}</div>`; }
+    const [ic, cls, amt] =
+      c.type === "price" ? [c.price < c.old ? "↓" : "↑", c.price < c.old ? "down" : "up", `${money(c.old)} → <b>${money(c.price)}</b>`] :
+      c.type === "new" ? ["+", "flat", `new at <b>${money(c.price)}</b>`] : ["–", "flat", `gone (was ${money(c.price)})`];
+    html += `<div class="chg"><span class="ic ${cls}">${ic}</span>
+      <div><div>${esc(c.building)}</div><div class="sub">${esc(c.plan)}${c.beds != null ? " · " + bedLabel(c.beds) : ""}</div></div>
+      <div class="amt">${amt}${c.type === "price" ? `<div class="sub ${cls}">${c.price < c.old ? "−" : "+"}${money(Math.abs(c.price - c.old))}</div>` : ""}</div></div>`;
+  }
+  return `<section class="card" style="padding-bottom:4px">${html}</section>`;
+}
+
+function render() {
+  document.querySelectorAll("#views button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === state.view)));
+  BEDS.forEach(([v]) => { const c = $("bed-" + v); if (c) c.setAttribute("aria-pressed", String(state.beds === v)); });
+  $("row2").hidden = state.view !== "buildings";
+  if (!DATA) return;
+  $("list").innerHTML = state.view === "compare" ? renderCompare() : state.view === "changes" ? renderChanges() : renderBuildings();
 }
 
 function setup() {
   $("beds").innerHTML = BEDS.map(([v, l]) => `<button class="chip" id="bed-${v}" data-v="${v}">${l}</button>`).join("");
   $("beds").addEventListener("click", (e) => { const v = e.target.dataset.v; if (!v) return; state.beds = v; store.set("beds", v); render(); });
+  $("views").addEventListener("click", (e) => { const v = e.target.dataset.v; if (!v) return; state.view = v; store.set("view", v); render(); window.scrollTo(0, 0); });
   $("max").value = state.max;
   $("max").addEventListener("input", (e) => { state.max = e.target.value; store.set("max", state.max); render(); });
   $("unlisted").checked = state.unlisted;
   $("unlisted").addEventListener("change", (e) => { state.unlisted = e.target.checked; store.set("unlisted", state.unlisted); render(); });
+  $("list").addEventListener("click", (e) => {
+    if (e.target.closest("a")) return;
+    const row = e.target.closest(".plan"); if (!row) return;
+    const id = row.dataset.id; state.open.has(id) ? state.open.delete(id) : state.open.add(id); render();
+  });
 }
 
 async function load() {
@@ -182,8 +339,16 @@ async function load() {
     $("run").href = `https://github.com/${repo}/actions/workflows/scrape.yml`;
     $("actions").hidden = false;
   }
+  const bad = DATA.buildings.filter((b) => b.active !== false && b.last_run && b.last_run.status !== "ok");
+  if (bad.length) {
+    const a = $("alert");
+    a.innerHTML = `⚠ <b>${bad.length} building${bad.length > 1 ? "s need" : " needs"} attention:</b> ${bad.map((b) => esc(b.name)).join(", ")}${repo ? " · View details ›" : ""}`;
+    if (repo) a.href = `https://github.com/${repo}/issues?q=is%3Aissue+is%3Aopen+label%3Ascrape-problem`;
+    a.hidden = false;
+  }
   render();
 }
 load();
 </script>
 </body>
+</html>

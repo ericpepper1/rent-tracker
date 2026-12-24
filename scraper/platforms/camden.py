@@ -3,9 +3,8 @@
 Works for any Camden community: give it the community URL, e.g.
 https://www.camdenliving.com/apartments/charlotte-nc/camden-grandview
 
-NOTE FOR ERIC: your existing desktop script already works against Camden.
-When you have it back, paste its parsing logic into `parse()` below (or send
-it to Claude) -- it just needs to return a list of Listing objects.
+Reads floor-plan "starting price" cards. Anything under the page's
+"Similar homes at nearby Camden communities" section is ignored.
 """
 from __future__ import annotations
 
@@ -13,20 +12,24 @@ import re
 
 from bs4 import BeautifulSoup
 
-from .base import Listing, platform, fetch, to_int, to_float, plausible_rent, embedded_json_blobs, walk_for_listings, dedupe
+from .base import Listing, platform, fetch, to_int, to_float, plausible_rent, dedupe
 
-# Camden's "available apartments" page lists each floor plan like:
-#   B6  Bed 2 Beds  Bath 2 Baths  Floorplan 1,319 SqFt  Only 2 Available!  4/4/2025  Starting Price  $2,369
+# Camden's "available apartments" page lists each floor plan like (live page, Dec 2026):
+#   B6  2 Beds  2 Baths  1,319 SqFt  Only 2 Available!  12/26/2026  Starting Price  $2,309
+# Older markup also had icon labels:  B6 Bed 2 Beds Bath 2 Baths Floorplan 1,319 SqFt ...
+NOT_CARD = r"(?:(?!SqFt|Starting Price).)"
 CARD = re.compile(
-    r"\b(?P<plan>[A-Z]{1,3}\d[\w.\-]*)\s+"
-    r"Bed\s*(?P<beds>Studio|\d+(?:\.\d)?)\s*(?:Beds?)?\s*"
-    r"Bath\s*(?P<baths>\d+(?:\.\d)?)\s*Baths?\s*"
-    r"Floorplan\s*(?P<sqft>[\d,]+)\s*SqFt"
-    r"(?P<middle>.{0,120}?)"
-    r"Starting Price\s*\$(?P<price>[\d,]+)",
+    r"\b(?P<plan>[A-Z]{1,3}\d[\w.\-]*?)\s*"
+    r"(?:Bed\s*)?(?P<beds>Studio|\d(?:\.\d)?)\s*(?:Beds?|Bedrooms?)?\s*"
+    r"(?:Bath\s*)?(?P<baths>\d+(?:\.\d)?)\s*(?:Baths?|Bathrooms?)\s*"
+    r"(?:Floorplan\s*)?(?P<sqft>[\d,]+)\s*Sq\.?\s*Ft"
+    r"(?P<middle>" + NOT_CARD + r"{0,120}?)"
+    r"(?:Starting Price\s*)?\$(?P<price>[\d,]+)",
     re.S | re.I,
 )
 AVAIL = re.compile(r"(Tomorrow|Today|Now|\d{1,2}/\d{1,2}/\d{2,4})", re.I)
+# Everything after this heading is OTHER Camden communities -- never parse it
+CUTOFF = re.compile(r"Similar homes at nearby Camden communities", re.I)
 
 
 def listings_url(url: str) -> str:
@@ -35,21 +38,16 @@ def listings_url(url: str) -> str:
 
 
 def parse(html: str) -> list[Listing]:
-    # 1) Structured data embedded in the page, if Camden exposes it
-    for blob in embedded_json_blobs(html):
-        found = walk_for_listings(blob)
-        if len(found) >= 2:
-            return found
-
-    # 2) Fall back to reading the visible floor-plan cards
-    text = BeautifulSoup(html, "html.parser").get_text(" ")
-    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"\s+", " ", BeautifulSoup(html, "html.parser").get_text(" "))
+    if cut := CUTOFF.search(text):
+        text = text[:cut.start()]
     out = []
     for m in CARD.finditer(text):
         price = to_int(m["price"])
         if not plausible_rent(price):
             continue
-        avail = AVAIL.search(m["middle"] or "")
+        middle = m["middle"] or ""
+        avail = AVAIL.search(middle)
         out.append(Listing(
             plan=m["plan"],
             price=price,
