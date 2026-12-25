@@ -1,4 +1,4 @@
 url: https://bondonmint.com/floorplans/
 status: no response (ConnectTimeout), attempt 3
-saved: 2026-12-24T19:31
+saved: 2026-12-25T17:49
 
