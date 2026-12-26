@@ -40,14 +40,14 @@ buildings:
     url: https://centronoda.com/floorplans/
     active: true
 
-  # The site blocks automated visitors (Cloudflare), so prices come from the
-  # RentCast API instead -- 1 request per run, capped at 45/month (free plan = 50).
+  # Paused 2026-12-26: the site shows automated visitors a Cloudflare bot check,
+  # and RentCast was ruled out. (RentCast settings kept in case that changes.)
   - name: Hanover Dilworth
     platform: rentcast
     url: https://www.hanoverdilworth.com/charlotte/hanover-dilworth/conventional/
     address: 711 E Morehead St, Charlotte, NC
     match: 711 E Morehead
-    active: true
+    active: false
 
   - name: Silos South End
     platform: simpson

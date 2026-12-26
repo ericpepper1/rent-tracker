@@ -2,7 +2,8 @@ name: Scrape prices
 
 on:
   schedule:
-    - cron: "17 11 * * *"   # daily at 11:17 UTC (6:17am Eastern in winter, 7:17am in summer)
+    - cron: "17 11 */3 * *"   # every 3rd day of the month (1st, 4th, 7th, ...) at 11:17 UTC;
+                              # GitHub often starts scheduled runs a few hours late
   workflow_dispatch:         # "Run workflow" button in the GitHub app / site
     inputs:
       only:
