@@ -1,4 +1,0 @@
-url: https://centronoda.com/floorplans/
-status: no response (ConnectTimeout), attempt 3
-saved: 2026-12-25T18:00
-
